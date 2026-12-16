@@ -4,7 +4,6 @@ import { useEffect } from 'react'
 import { logout } from '../../features/auth/auth-slice'
 import { api } from '../../services/api'
 import { authAPI } from '../../features/auth/auth-api'
-import { Skeleton } from '../../components/skeletons/Skeleton'
 import { LoaderCircle } from 'lucide-react'
 
 const Logout: React.FC = () => {
