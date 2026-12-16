@@ -1,6 +1,7 @@
 import { Route, BrowserRouter as Router, Routes, useLocation } from 'react-router-dom'
 import SuggestionForm from '../pages/suggestion-form'
 import SuggestionList from '../pages/suggestion-list'
+import SuggestionSearch from '../pages/suggestion-search'
 import AdminDefineChampion from '../pages/admin-define-champion'
 import Areas from '../pages/areas'
 import Sidebar from '../components/Sidebar/Sidebar'
@@ -37,6 +38,7 @@ const AppShell: React.FC = () => {
         <main className="flex-1">
           <Routes>
             <Route path="/" element={<SuggestionForm />} />
+            <Route path="/suggestions/search" element={<SuggestionSearch />} />
             <Route path="/login" element={<LoginForm />} />
             <Route
               path="/profile"

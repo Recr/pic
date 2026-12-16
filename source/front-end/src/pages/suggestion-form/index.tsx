@@ -12,6 +12,8 @@ import EmployeeCombobox from '../../components/inputs/EmployeeCombobox'
 import DropdownSelect from '../../components/inputs/DropdownSelect'
 import { Skeleton } from '../../components/skeletons/Skeleton'
 import { MapPinIcon } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowRightIcon } from 'lucide-react'
 
 const EMPLOYEE_OPTIONS = [1, 2, 3] as const
 
@@ -209,6 +211,16 @@ const SuggestionForm: React.FC = () => {
               </h2>
             </div>
           </div>
+          <Link
+            to="/suggestions/search"
+            className="sm:w-95 w-80 flex items-center justify-between gap-3 rounded-lg bg-blue-700 px-4 py-3 text-white shadow-md transition-colors hover:bg-blue-800"
+          >
+            <span className="flex flex-col">
+              <span className="font-semibold">Acompanhe suas sugestões</span>
+              <span className="text-sm text-blue-100">Busque pelo seu RE ou nome</span>
+            </span>
+            <ArrowRightIcon size={20} aria-hidden="true" />
+          </Link>
         </div>
         <form
           key={formKey}

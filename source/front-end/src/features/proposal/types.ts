@@ -72,6 +72,24 @@ export interface ProposalDetailedPaginationResponse {
   totalCount: number
 }
 
+export interface PublicSuggestion {
+  id: number
+  description: string
+  status: string
+  createdAt: string
+  area: {
+    name: string
+  }
+  category: {
+    name: string
+  } | null
+}
+
+export interface PublicSuggestionSearchParams {
+  re?: number
+  employeeName?: string
+}
+
 export interface ProposalDetailedQueryParams extends Pagination {
   id?: number
   re?: number
