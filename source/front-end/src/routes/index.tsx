@@ -26,13 +26,18 @@ import Footer from '../components/footer/Footer'
 const AppShell: React.FC = () => {
   const isLoggedin = useSelector((state: RootState) => state.auth.isLoggedin)
   const location = useLocation()
+  const isPublicPage = ['/', '/login', '/suggestions/search'].includes(location.pathname)
 
   authAPI.useGetCurrentUserQuery(undefined, {
     skip: location.pathname === '/logout',
   })
 
   return (
-    <div className="min-h-screen flex flex-col justify-between">
+    <div
+      className={`min-h-screen flex flex-col justify-between ${
+        isPublicPage ? 'bg-slate-50' : 'bg-primary-gray'
+      }`}
+    >
       <div className="relative bg-primary-gray lg:flex">
         {isLoggedin && <Sidebar />}
         <main className="flex-1">

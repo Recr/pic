@@ -7,7 +7,15 @@ import { authAPI } from '../../features/auth/auth-api'
 import { useState } from 'react'
 import Modal from '../../components/modal/Modal'
 import RequestTokenForm from './components/RequestTokenForm'
-import { useNavigate } from 'react-router'
+import { Link } from 'react-router-dom'
+import {
+  ArrowLeftIcon,
+  KeyRoundIcon,
+  LockKeyholeIcon,
+  MapPinIcon,
+  ShieldCheckIcon,
+} from 'lucide-react'
+import logo from '../../assets/logo.png'
 
 type ResetPasswordFormValues = z.input<typeof resetPasswordSchema>
 type ResetPasswordPayload = z.output<typeof resetPasswordSchema>
@@ -21,7 +29,6 @@ const TOAST_OPTIONS = {
 const PasswordResetPage: React.FC = () => {
   const [resetPassword] = authAPI.useResetPasswordMutation()
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const navigate = useNavigate()
   const {
     register,
     handleSubmit,
@@ -45,89 +52,180 @@ const PasswordResetPage: React.FC = () => {
     }
   }
   return (
-    <div className="bg-gray-100 h-screen">
-      <button
-        onClick={() => navigate('/login')}
-        className="px-4 py-2 bg-blue-500 text-white font-semibold w-fit rounded-sm absolute top-4 left-4 hover:bg-blue-700 transition-colors hover:cursor-pointer"
-      >
-        Voltar
-      </button>
-      <div className="w-xs mx-auto p-5 bg-white rounded-2xl shadow-lg absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-        <form action="" onSubmit={handleSubmit(onSubmit)}>
-          <h1 className="text-2xl font-semibold text-gray-800 mb-4 text-center">
-            Recuperação de senha
-          </h1>
-          <div className="w-full">
-            <label htmlFor="re">RE: </label>
-            <input
-              className="w-full p-2.5 pr-9 my-1.5 rounded-[5px] border border-[#ccc] bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
-              type="number"
-              id="re"
-              placeholder="Digite seu RE (Matrícula)"
-              {...register('re')}
-            />
+    <main className="min-h-svh bg-slate-50 px-4 py-6 sm:px-6 sm:py-10">
+      <div className="mx-auto max-w-5xl">
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <img src={logo} alt="Logo" className="h-12 w-36 object-contain object-left" />
+            <div className="hidden h-10 w-px bg-slate-200 sm:block" />
+            <div className="flex items-center gap-2 text-sm text-slate-600">
+              <MapPinIcon size={17} className="text-blue-700" aria-hidden="true" />
+              <span>{import.meta.env.VITE_PLANT}</span>
+            </div>
           </div>
-          <span className="text-sm text-red-600">{errors.re?.message}</span>
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-white hover:text-blue-800"
+          >
+            <ArrowLeftIcon size={17} aria-hidden="true" />
+            Voltar ao login
+          </Link>
+        </header>
 
-          <div className="w-full">
-            <label htmlFor="passwordToken">Token de seis digitos: </label>
-            <input
-              className="w-full p-2.5 pr-9 my-1.5 rounded-[5px] border border-[#ccc] bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
-              type="number"
-              id="passwordToken"
-              placeholder="Digite o token de seis dígitos"
-              {...register('passwordToken')}
-            />
-            <span className="text-sm text-red-600">{errors.passwordToken?.message}</span>
+        <section className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:grid-cols-2">
+          <aside className="flex flex-col justify-between gap-10 bg-gradient-to-br from-blue-900 to-blue-700 p-6 text-white sm:p-10">
+            <div>
+              <span className="mb-6 inline-flex rounded-xl bg-white/10 p-3">
+                <ShieldCheckIcon size={25} aria-hidden="true" />
+              </span>
+              <h1 className="max-w-sm text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+                Recuperação de senha
+              </h1>
+              <p className="mt-3 max-w-md text-sm leading-6 text-blue-100 sm:text-base">
+                Solicite seu token e cadastre uma nova senha para voltar a acessar a plataforma.
+              </p>
+            </div>
+            <p className="flex items-center gap-2 text-sm text-blue-100">
+              <LockKeyholeIcon size={16} aria-hidden="true" />
+              Acesso restrito a colaboradores autorizados
+            </p>
+          </aside>
+
+          <div className="p-6 sm:p-10">
+            <div className="mb-7">
+              <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">
+                Segurança da conta
+              </p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+                Alterar senha
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                Informe o token recebido e defina sua nova senha.
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+              <div>
+                <label htmlFor="re" className="mb-1.5 block text-sm font-medium text-slate-700">
+                  RE
+                </label>
+                <input
+                  type="number"
+                  id="re"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-moz-number-spin-button]:hidden"
+                  placeholder="Digite seu RE (matrícula)"
+                  autoComplete="username"
+                  {...register('re')}
+                  aria-invalid={Boolean(errors.re)}
+                  aria-describedby={errors.re ? 're-error' : undefined}
+                />
+                {errors.re?.message && (
+                  <p id="re-error" role="alert" className="mt-1.5 text-sm text-red-600">
+                    {errors.re.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="passwordToken"
+                  className="mb-1.5 block text-sm font-medium text-slate-700"
+                >
+                  Token de seis dígitos
+                </label>
+                <input
+                  type="number"
+                  id="passwordToken"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-moz-number-spin-button]:hidden"
+                  placeholder="Digite o token de seis dígitos"
+                  {...register('passwordToken')}
+                  aria-invalid={Boolean(errors.passwordToken)}
+                  aria-describedby={errors.passwordToken ? 'password-token-error' : undefined}
+                />
+                {errors.passwordToken?.message && (
+                  <p id="password-token-error" role="alert" className="mt-1.5 text-sm text-red-600">
+                    {errors.passwordToken.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="newPassword"
+                  className="mb-1.5 block text-sm font-medium text-slate-700"
+                >
+                  Nova senha
+                </label>
+                <input
+                  type="password"
+                  id="newPassword"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  placeholder="Digite a nova senha"
+                  autoComplete="new-password"
+                  {...register('newPassword')}
+                  aria-invalid={Boolean(errors.newPassword)}
+                  aria-describedby={errors.newPassword ? 'new-password-error' : undefined}
+                />
+                {errors.newPassword?.message && (
+                  <p id="new-password-error" role="alert" className="mt-1.5 text-sm text-red-600">
+                    {errors.newPassword.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="confirmPassword"
+                  className="mb-1.5 block text-sm font-medium text-slate-700"
+                >
+                  Confirmar nova senha
+                </label>
+                <input
+                  type="password"
+                  id="confirmPassword"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  placeholder="Confirme sua nova senha"
+                  autoComplete="new-password"
+                  {...register('confirmPassword')}
+                  aria-invalid={Boolean(errors.confirmPassword)}
+                  aria-describedby={errors.confirmPassword ? 'confirm-password-error' : undefined}
+                />
+                {errors.confirmPassword?.message && (
+                  <p
+                    id="confirm-password-error"
+                    role="alert"
+                    className="mt-1.5 text-sm text-red-600"
+                  >
+                    {errors.confirmPassword.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-3 pt-1 sm:flex-row">
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-blue-200 px-4 py-3 font-semibold text-blue-700 transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                  onClick={() => setIsModalOpen(true)}
+                >
+                  <KeyRoundIcon size={18} aria-hidden="true" />
+                  Solicitar token
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                >
+                  Alterar senha
+                </button>
+              </div>
+            </form>
           </div>
-          <div className="w-full">
-            <label htmlFor="newPassword">Nova Senha: </label>
-            <input
-              className="w-full p-2.5 pr-9 my-1.5 rounded-[5px] border border-[#ccc] bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
-              type="password"
-              id="newPassword"
-              placeholder="Digite a nova senha"
-              {...register('newPassword')}
-            />
-            <span className="text-sm text-red-600">{errors.newPassword?.message}</span>
-          </div>
-          <div className="w-full">
-            <label htmlFor="confirmPassword">Confirmar Nova Senha: </label>
-            <input
-              className="w-full p-2.5 pr-9 my-1.5 rounded-[5px] border border-[#ccc] bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
-              type="password"
-              id="confirmPassword"
-              placeholder="Confirme sua nova senha"
-              {...register('confirmPassword')}
-            />
-            <span className="text-sm text-red-600">{errors.confirmPassword?.message}</span>
-          </div>
-          <div className="flex gap-4 mt-2">
-            <button
-              type="button"
-              className="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded hover:cursor-pointer transition-colors m-auto block"
-              onClick={() => setIsModalOpen(true)}
-            >
-              Requisitar Token
-            </button>
-            <button
-              type="submit"
-              className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded hover:cursor-pointer transition-colors m-auto block"
-            >
-              Alterar Senha
-            </button>
-          </div>
-        </form>
+        </section>
       </div>
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false)
-        }}
-      >
+
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} className="w-full max-w-md">
         <RequestTokenForm />
       </Modal>
-    </div>
+    </main>
   )
 }
 

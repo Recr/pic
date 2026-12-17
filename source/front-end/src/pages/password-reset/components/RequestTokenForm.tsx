@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { requestTokenSchema } from '../../../validation/schemas/login-schemas'
 import type z from 'zod'
 import { toast } from 'react-toastify/unstyled'
+import { KeyRoundIcon } from 'lucide-react'
 
 const RequestTokenForm: React.FC = () => {
   const [requestToken] = authAPI.useRequestPasswordResetTokenMutation()
@@ -36,31 +37,47 @@ const RequestTokenForm: React.FC = () => {
   }
   return (
     <form
-      className="w-2xs p-2 bg-white rounded-2xl m-auto"
+      className="w-full p-2"
       onSubmit={async (e) => {
         e.preventDefault()
         await handleSubmit(onSubmit)()
       }}
+      noValidate
     >
-      <h2 className="text-xl font-semibold text-gray-800 mb-4 text-center">
-        Requisitar Token de Recuperação de Senha
+      <span className="mb-4 inline-flex rounded-xl bg-blue-50 p-3 text-blue-700">
+        <KeyRoundIcon size={22} aria-hidden="true" />
+      </span>
+      <h2 className="pr-8 text-xl font-bold tracking-tight text-slate-900">
+        Solicitar token de recuperação
       </h2>
-      <div className="flex flex-col">
-        <label htmlFor="re">RE:</label>
+      <p className="mt-2 mb-5 text-sm leading-6 text-slate-600">
+        Informe seu RE para solicitar o token ao administrador.
+      </p>
+      <div>
+        <label htmlFor="token-re" className="mb-1.5 block text-sm font-medium text-slate-700">
+          RE
+        </label>
         <input
-          className="w-full p-2.5 pr-9 my-1.5 rounded-[5px] border border-[#ccc] bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full rounded-lg border border-slate-300 px-3 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-moz-number-spin-button]:hidden"
           type="number"
-          id="re"
-          placeholder="Digite seu RE (Matrícula)"
+          id="token-re"
+          placeholder="Digite seu RE (matrícula)"
+          autoComplete="username"
           {...register('re')}
+          aria-invalid={Boolean(errors.re)}
+          aria-describedby={errors.re ? 'token-re-error' : undefined}
         />
+        {errors.re?.message && (
+          <p id="token-re-error" role="alert" className="mt-1.5 text-sm text-red-600">
+            {errors.re.message}
+          </p>
+        )}
       </div>
-      <span className="text-sm text-red-600">{errors.re?.message}</span>
       <button
-        className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded hover:cursor-pointer transition-colors m-auto block"
+        className="mt-5 w-full rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
         type="submit"
       >
-        Requisitar Token
+        Solicitar token
       </button>
     </form>
   )
