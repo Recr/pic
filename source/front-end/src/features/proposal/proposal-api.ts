@@ -7,6 +7,8 @@ import type {
   ProposalDetailedPaginationResponse,
   ProposalWithSuggestions,
   ProposalDetailedQueryParams,
+  PublicSuggestion,
+  PublicSuggestionSearchParams,
   UpdateProposalWithChampionRequest,
   FinishProposalRequest,
 } from './types'
@@ -14,6 +16,21 @@ import { api } from '../../services/api'
 
 export const proposalAPI = api.injectEndpoints({
   endpoints: (builder) => ({
+    getPublicSuggestions: builder.query<PublicSuggestion[], PublicSuggestionSearchParams>({
+      query: ({ re, employeeName }) => {
+        const params = new URLSearchParams()
+        if (re !== undefined) {
+          params.set('re', String(re))
+        }
+        if (employeeName) {
+          params.set('employeeName', employeeName)
+        }
+        return {
+          url: `/proposals/public-search?${params.toString()}`,
+          method: 'GET',
+        }
+      },
+    }),
     createProposal: builder.mutation<Proposal, CreateProposalRequest>({
       query: (body) => ({
         url: '/proposals',

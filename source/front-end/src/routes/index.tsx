@@ -1,6 +1,7 @@
 import { Route, BrowserRouter as Router, Routes, useLocation } from 'react-router-dom'
 import SuggestionForm from '../pages/suggestion-form'
 import SuggestionList from '../pages/suggestion-list'
+import SuggestionSearch from '../pages/suggestion-search'
 import AdminDefineChampion from '../pages/admin-define-champion'
 import Areas from '../pages/areas'
 import Sidebar from '../components/Sidebar/Sidebar'
@@ -25,18 +26,24 @@ import Footer from '../components/footer/Footer'
 const AppShell: React.FC = () => {
   const isLoggedin = useSelector((state: RootState) => state.auth.isLoggedin)
   const location = useLocation()
+  const isPublicPage = ['/', '/login', '/suggestions/search'].includes(location.pathname)
 
   authAPI.useGetCurrentUserQuery(undefined, {
     skip: location.pathname === '/logout',
   })
 
   return (
-    <div className="min-h-screen flex flex-col justify-between">
+    <div
+      className={`min-h-screen flex flex-col justify-between ${
+        isPublicPage ? 'bg-slate-50' : 'bg-primary-gray'
+      }`}
+    >
       <div className="relative bg-primary-gray lg:flex">
         {isLoggedin && <Sidebar />}
         <main className="flex-1">
           <Routes>
             <Route path="/" element={<SuggestionForm />} />
+            <Route path="/suggestions/search" element={<SuggestionSearch />} />
             <Route path="/login" element={<LoginForm />} />
             <Route
               path="/profile"

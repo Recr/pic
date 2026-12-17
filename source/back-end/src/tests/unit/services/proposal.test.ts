@@ -74,6 +74,52 @@ describe('Proposal Use Case', () => {
     expect(proposals).toStrictEqual(mockProposals)
   })
 
+  it('should search active proposals for the requested employee', async () => {
+    proposalRepository.findPublicSuggestions.mockResolvedValue([])
+
+    await proposalUseCase.executeFindPublicSuggestions({ re: 12345, employeeName: 'Ana' })
+
+    expect(proposalRepository.findPublicSuggestions).toHaveBeenCalledWith({
+      isActive: true,
+      suggestions: {
+        some: {
+          AND: [
+            {
+              OR: [
+                { employeeRe: 12345 },
+                {
+                  employee: {
+                    is: {
+                      re: 12345,
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              OR: [
+                { employeeName: { contains: 'Ana' } },
+                {
+                  employee: {
+                    is: {
+                      name: { contains: 'Ana' },
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    })
+  })
+
+  it('should reject a public search without an employee filter', async () => {
+    await expect(proposalUseCase.executeFindPublicSuggestions({})).rejects.toBeInstanceOf(AppError)
+
+    expect(proposalRepository.findPublicSuggestions).not.toHaveBeenCalled()
+  })
+
   it('should return all proposals with employees', async () => {
     const mockProposals: Proposal[] = [
       { id: 1, description: '1', ...partialProposal },

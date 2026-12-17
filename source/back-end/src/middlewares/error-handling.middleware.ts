@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express'
 import { AppError } from '../errors/AppError'
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+// oxlint-disable-next-line no-unused-vars
 export function errorHandler(err: Error, req: Request, res: Response, next: NextFunction) {
   // Prevent stack traces from being sent
   if (err instanceof AppError) {

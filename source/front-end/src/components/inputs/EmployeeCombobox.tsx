@@ -11,6 +11,7 @@ type EmployeeComboboxProps = {
   listId: string
   employees: EmployeeOption[]
   onSelect: (value: string) => void
+  value?: string
   required?: boolean
   placeholder?: string
   dropdownOverlap?: boolean
@@ -21,12 +22,14 @@ const EmployeeCombobox = ({
   listId,
   employees,
   onSelect,
+  value: controlledValue,
   required = false,
   placeholder = 'Digite ou selecione o RE',
   dropdownOverlap,
 }: EmployeeComboboxProps) => {
   const [isOpen, setIsOpen] = useState(false)
-  const [value, setValue] = useState('')
+  const [internalValue, setInternalValue] = useState('')
+  const value = controlledValue ?? internalValue
   const wrapperRef = useRef<HTMLDivElement>(null)
 
   const filteredEmployees = useMemo(() => {
@@ -64,23 +67,28 @@ const EmployeeCombobox = ({
   }, [])
 
   const handleInputChange = (nextValue: string) => {
-    setValue(nextValue)
+    if (controlledValue === undefined) {
+      setInternalValue(nextValue)
+    }
     setIsOpen(true)
     onSelect(nextValue)
   }
 
   const handleSelect = (employee: EmployeeOption) => {
     const selectedValue = String(employee.re)
-    setValue(selectedValue)
+    if (controlledValue === undefined) {
+      setInternalValue(selectedValue)
+    }
     onSelect(selectedValue)
     setIsOpen(false)
   }
 
   return (
-    <div className="w-4/5">
+    <div className="w-full">
       <div ref={wrapperRef} className="relative">
         <input
           type="text"
+          id={name}
           name={name}
           placeholder={placeholder}
           value={value}

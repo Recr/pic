@@ -104,7 +104,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
     try {
       const formData = new FormData()
 
-      const { evidenceFiles, ...restData } = data
+      const { evidenceFiles: _evidenceFiles, ...restData } = data
 
       formData.append(
         'data',
@@ -159,7 +159,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
   const isImplementedChecked = watch('isImplemented')
 
   useEffect(() => {
-    if (!watch('isImplemented')) {
+    if (!isImplementedChecked) {
       setRequiresCustomReward(false)
       setRequiresEvidenceFiles(false)
       return

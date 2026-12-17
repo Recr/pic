@@ -222,6 +222,59 @@ class ProposalUseCase {
     return detailedProposals
   }
 
+  public async executeFindPublicSuggestions(filters: { re?: number; employeeName?: string }) {
+    if (filters.re === undefined && !filters.employeeName?.trim()) {
+      throw new AppError('Informe um RE ou nome para pesquisar.', StatusCodes.BAD_REQUEST)
+    }
+
+    const employeeFilters: Prisma.SuggestionWhereInput[] = []
+
+    if (filters.re !== undefined) {
+      employeeFilters.push({
+        OR: [
+          { employeeRe: filters.re },
+          {
+            employee: {
+              is: {
+                re: filters.re,
+              },
+            },
+          },
+        ],
+      })
+    }
+
+    if (filters.employeeName) {
+      employeeFilters.push({
+        OR: [
+          {
+            employeeName: {
+              contains: filters.employeeName,
+            },
+          },
+          {
+            employee: {
+              is: {
+                name: {
+                  contains: filters.employeeName,
+                },
+              },
+            },
+          },
+        ],
+      })
+    }
+
+    return this.proposalRepository.findPublicSuggestions({
+      isActive: true,
+      suggestions: {
+        some: {
+          AND: employeeFilters,
+        },
+      },
+    })
+  }
+
   public async executeFindAllWithoutChampion(role: Role, userId: number) {
     const where: Prisma.ProposalWhereInput = {
       isActive: true,

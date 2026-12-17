@@ -30,6 +30,16 @@ proposalsRoutes.get(
   ProposalsController.handleFindAllUserProposalsWithEmployees,
 )
 proposalsRoutes.get('/detailed', authMiddleware, ProposalsController.handleFindAllProposalsDetailed)
+proposalsRoutes.get('/public-search', (req, res, next) => {
+  if (
+    (typeof req.query.re !== 'string' || req.query.re.trim() === '') &&
+    (typeof req.query.employeeName !== 'string' || req.query.employeeName.trim() === '')
+  ) {
+    res.status(400).send({ message: 'Informe um RE ou nome para pesquisar.' })
+    return
+  }
+  next()
+}, ProposalsController.handleFindPublicSuggestions)
 proposalsRoutes.get(
   '/to-define-champion',
   authMiddleware,

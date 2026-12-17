@@ -102,6 +102,31 @@ class PrismaProposalRepository {
     }
   }
 
+  public async findPublicSuggestions(where: Prisma.ProposalWhereInput) {
+    return prisma.proposal.findMany({
+      where,
+      orderBy: {
+        createdAt: 'desc',
+      },
+      select: {
+        id: true,
+        description: true,
+        status: true,
+        createdAt: true,
+        area: {
+          select: {
+            name: true,
+          },
+        },
+        category: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    })
+  }
+
   public async findAllWithEmployees(where: Prisma.ProposalWhereInput) {
     const proposals = await prisma.proposal.findMany({
       where,

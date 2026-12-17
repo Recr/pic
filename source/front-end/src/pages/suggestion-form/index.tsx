@@ -1,20 +1,36 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import logo from '../../assets/logo.png'
-import { proposalAPI } from '../../features/proposal/proposal-api'
-import { employeeAPI } from '../../features/employee/employee-api'
-import { areaAPI } from '../../features/area/area-api'
-import { toast } from 'react-toastify'
-import { useNavigate } from 'react-router'
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  ClipboardCheckIcon,
+  LightbulbIcon,
+  LogInIcon,
+  MapPinIcon,
+  SearchIcon,
+  UserRoundIcon,
+  UsersIcon,
+} from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
+import { toast } from 'react-toastify'
+import logo from '../../assets/logo.png'
+import { areaAPI } from '../../features/area/area-api'
+import { employeeAPI } from '../../features/employee/employee-api'
+import { proposalAPI } from '../../features/proposal/proposal-api'
 import type { RootState } from '../../app/store'
-import EmployeeCombobox from '../../components/inputs/EmployeeCombobox'
 import DropdownSelect from '../../components/inputs/DropdownSelect'
+import EmployeeCombobox from '../../components/inputs/EmployeeCombobox'
 import { Skeleton } from '../../components/skeletons/Skeleton'
-import { MapPinIcon } from 'lucide-react'
 
-const EMPLOYEE_OPTIONS = [1, 2, 3] as const
+type Contributor = {
+  re: string
+  name: string
+  shift: string
+}
 
+const STEPS = ['Pessoas', 'Área', 'Proposta', 'Revisão']
 const TOAST_OPTIONS = {
   position: 'top-right' as const,
   autoClose: 3000,
@@ -22,116 +38,139 @@ const TOAST_OPTIONS = {
   closeOnClick: true,
 }
 
-const SuggestionForm: React.FC = () => {
-  const [formKey, setFormKey] = useState(0)
-  const [employeeCount, setEmployeeCount] = useState(1)
-  const [selectedEmployees, setSelectedEmployees] = useState<
-    Record<number, { name: string; shift: string }>
-  >({})
-  const [selectedAreaId, setSelectedAreaId] = useState('')
-  const [areaError, setAreaError] = useState<string | null>(null)
-  const [createProposal] = proposalAPI.useCreateProposalMutation()
+const EMPTY_CONTRIBUTOR: Contributor = { re: '', name: '', shift: '' }
 
+const SuggestionForm: React.FC = () => {
+  const [step, setStep] = useState(0)
+  const [completedSteps, setCompletedSteps] = useState<number[]>([])
+  const [contributors, setContributors] = useState<Contributor[]>([{ ...EMPTY_CONTRIBUTOR }])
+  const [selectedAreaId, setSelectedAreaId] = useState('')
+  const [description, setDescription] = useState('')
+  const [stepError, setStepError] = useState('')
+  const [createProposal, { isLoading: isSubmitting }] = proposalAPI.useCreateProposalMutation()
   const { data: employees = [], isLoading: isLoadingEmployees } =
     employeeAPI.useGetEmployeesForFormsQuery()
   const { data: areas = [], isLoading: isLoadingAreas } = areaAPI.useGetAreasQuery()
-
-  const navigate = useNavigate()
-
   const isLoggedin = useSelector((state: RootState) => state.auth.isLoggedin)
   const isLoading = isLoadingEmployees || isLoadingAreas
+  const selectedArea = areas.find((area) => String(area.id) === selectedAreaId)
 
-  const handleEmployeeSelect = (num: number, re: string) => {
-    const reNumber = Number(re)
-    const selectedEmployee = employees.find((emp) => emp.re === reNumber)
-
-    if (selectedEmployee) {
-      setSelectedEmployees((prev) => ({
-        ...prev,
-        [num]: {
-          name: selectedEmployee.name,
-          shift: selectedEmployee.shift || '',
-        },
-      }))
-      return
-    }
-
-    setSelectedEmployees((prev) => {
-      return Object.fromEntries(
-        Object.entries(prev).filter(([key]) => Number(key) !== num),
-      ) as Record<number, { name: string; shift: string }>
-    })
-  }
-
-  const handleEmployeeFieldChange = (num: number, field: 'name' | 'shift', value: string) => {
-    setSelectedEmployees((prev) => {
-      const current = prev[num] || { name: '', shift: '' }
-
-      return {
-        ...prev,
-        [num]: {
-          ...current,
-          [field]: value,
-        },
-      }
-    })
-  }
-
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const formData = new FormData(e.currentTarget)
-
-    const employeeRes = Array.from({ length: employeeCount }, (_, i) =>
-      Number(formData.get(`re-${i + 1}`)),
+  const updateContributor = (index: number, field: keyof Contributor, value: string) => {
+    setContributors((current) =>
+      current.map((contributor, contributorIndex) =>
+        contributorIndex === index ? { ...contributor, [field]: value } : contributor,
+      ),
     )
+  }
 
-    if (employeeRes.some((re) => Number.isNaN(re))) {
-      toast.error('Preencha um RE válido para todos os Colaboradores.', TOAST_OPTIONS)
-      return
-    }
+  const handleEmployeeSelect = (index: number, re: string) => {
+    const employee = employees.find((candidate) => candidate.re === Number(re))
+    setContributors((current) =>
+      current.map((contributor, contributorIndex) =>
+        contributorIndex === index
+          ? {
+              ...contributor,
+              re,
+              ...(employee ? { name: employee.name, shift: employee.shift || '' } : {}),
+            }
+          : contributor,
+      ),
+    )
+  }
 
-    const areaId = Number(formData.get('areaId'))
+  const setContributorCount = (count: number) => {
+    setContributors((current) =>
+      Array.from({ length: count }, (_, index) => current[index] ?? { ...EMPTY_CONTRIBUTOR }),
+    )
+    setStepError('')
+  }
 
-    if (!areaId) {
-      setAreaError('Selecione uma área.')
-      toast.error('Ah não. Algo deu errado!', TOAST_OPTIONS)
-      return
-    }
+  const validateStep = (stepToValidate: number) => {
+    if (stepToValidate === 0) {
+      const hasIncompleteContributor = contributors.some(
+        ({ re, name, shift }) =>
+          !Number.isSafeInteger(Number(re)) || Number(re) <= 0 || !name.trim() || !shift.trim(),
+      )
 
-    setAreaError(null)
-
-    const description = String(formData.get('description') ?? '').trim()
-    if (!description) {
-      toast.error('Preencha a proposta.', TOAST_OPTIONS)
-      return
-    }
-
-    const employeeInputs = employeeRes.map((re, index) => {
-      const employeeNumber = index + 1
-      const selectedEmployee = selectedEmployees[employeeNumber]
-      const matchedEmployee = employees.find((employee) => employee.re === re)
-
-      return {
-        re,
-        name: selectedEmployee?.name?.trim() || matchedEmployee?.name || '',
-        shift: selectedEmployee?.shift?.trim() || matchedEmployee?.shift || '',
+      if (hasIncompleteContributor) {
+        setStepError('Preencha um RE, nome e turno válidos para cada pessoa.')
+        return false
       }
-    })
+    }
+
+    if (stepToValidate === 1 && !selectedAreaId) {
+      setStepError('Selecione a área relacionada à sugestão.')
+      return false
+    }
+
+    if (stepToValidate === 2 && !description.trim()) {
+      setStepError('Conte um pouco mais sobre a sua sugestão.')
+      return false
+    }
+
+    setStepError('')
+    return true
+  }
+
+  const goToNextStep = () => {
+    if (validateStep(step)) {
+      setCompletedSteps((current) => (current.includes(step) ? current : [...current, step]))
+      setStep((current) => Math.min(current + 1, STEPS.length - 1))
+    }
+  }
+
+  const goToStep = (targetStep: number) => {
+    if (targetStep < step) {
+      setStep(targetStep)
+      setStepError('')
+      return
+    }
+
+    if (targetStep === step || !completedSteps.includes(targetStep)) {
+      return
+    }
+
+    for (let index = 0; index < targetStep; index += 1) {
+      if (!validateStep(index)) {
+        setStep(index)
+        return
+      }
+    }
+
+    setStepError('')
+    setStep(targetStep)
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    if (step < STEPS.length - 1) {
+      goToNextStep()
+      return
+    }
+
+    if (!validateStep(0) || !validateStep(1) || !validateStep(2)) {
+      return
+    }
 
     try {
       await createProposal({
-        employees: employeeInputs,
-        areaId,
-        description,
+        employees: contributors.map(({ re, name, shift }) => ({
+          re: Number(re),
+          name: name.trim(),
+          shift: shift.trim(),
+        })),
+        areaId: Number(selectedAreaId),
+        description: description.trim(),
       }).unwrap()
 
       toast.success('Proposta enviada. Obrigado!', TOAST_OPTIONS)
-
-      setSelectedEmployees({})
+      setContributors([{ ...EMPTY_CONTRIBUTOR }])
       setSelectedAreaId('')
-      setAreaError(null)
-      setEmployeeCount(1)
-      setFormKey((prev) => prev + 1)
+      setDescription('')
+      setStepError('')
+      setCompletedSteps([])
+      setStep(0)
     } catch (error) {
       toast.error('Ah não. Algo deu errado!', TOAST_OPTIONS)
       console.error('Erro ao enviar proposta:', error)
@@ -140,188 +179,493 @@ const SuggestionForm: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="bg-primary-100 flex min-h-svh flex-col">
-        <div className="flex justify-center flex-col pt-4">
-          <div className="flex flex-col items-center">
-            <Skeleton className="mb-5 h-48 w-90 max-w-100 rounded-[20px] border-[5px] border-[#ccc]" />
-          </div>
-          <div className="mx-auto mb-7.5 flex w-90 flex-col items-center rounded-[20px] bg-white px-7.5 py-5 shadow-custom sm:w-auto md:max-w-175">
-            <Skeleton className="h-8 w-56" />
-            <div
-              id="employee_amount_radio"
-              className="my-8 mx-auto flex flex-col items-center gap-3"
-            >
-              <Skeleton className="h-4 w-48" />
-              <div className="flex gap-2.5">
-                {Array.from({ length: 3 }).map((_, index) => (
-                  <Skeleton key={index} className="h-5 w-10 rounded-full" />
-                ))}
-              </div>
-            </div>
-            <div className="flex w-full flex-col gap-5 md:flex-row md:justify-center">
-              <div className="flex w-full flex-col items-center gap-3 md:min-w-50">
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-4 w-12" />
-                <Skeleton className="h-10 w-4/5 rounded-[5px]" />
-                <Skeleton className="h-4 w-12" />
-                <Skeleton className="h-10 w-4/5 rounded-[5px]" />
-                <Skeleton className="h-4 w-16" />
-                <Skeleton className="h-10 w-4/5 rounded-[5px]" />
-              </div>
-            </div>
-            <div className="mt-7.5 flex w-90 flex-col gap-3">
-              <Skeleton className="h-4 w-16" />
-              <Skeleton className="h-10 w-full rounded-[5px]" />
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="h-28 w-full rounded-[5px]" />
-              <Skeleton className="h-12 w-full rounded-[5px]" />
-            </div>
-          </div>
+      <main className="min-h-svh bg-slate-50 px-4 py-8 sm:px-6">
+        <div className="mx-auto max-w-5xl">
+          <Skeleton className="mb-8 h-14 w-64 rounded-xl" />
+          <Skeleton className="mb-6 h-48 w-full rounded-2xl" />
+          <Skeleton className="h-96 w-full rounded-2xl" />
         </div>
-      </div>
+      </main>
     )
   }
 
   return (
-    <div className="bg-primary-100 flex flex-col min-h-svh">
-      {!isLoggedin && (
-        <button
-          onClick={() => navigate('/login')}
-          className="px-4 py-2 bg-blue-500 text-white font-semibold w-fit rounded-sm absolute top-4 right-4 hover:bg-blue-700 transition-colors hover:cursor-pointer"
-        >
-          Entrar
-        </button>
-      )}
-      <div className="flex justify-center flex-col pt-4">
-        <div className="flex flex-col items-center">
-          <img
-            id="logo"
-            src={logo}
-            alt="Logo"
-            className="object-contain w-80 sm:w-95 shadow-xl rounded"
-          />
-          <div className="sm:w-95 w-80 flex gap-6 bg-white rounded py-2 shadow-md my-2 px-4 items-center">
-            <MapPinIcon size={42} className="bg-blue-100 text-blue-700 p-2 rounded-full" />
-            <div className="flex flex-col">
-              <p className="font-medium text-gray-500">Local</p>
-              <h2 className="text-xl font-medium text-center w-full">
-                {import.meta.env.VITE_PLANT}
-              </h2>
+    <main className="min-h-svh bg-slate-50 px-4 py-6 sm:px-6 sm:py-10">
+      <div className="mx-auto max-w-5xl">
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <img src={logo} alt="Logo" className="h-12 w-36 object-contain object-left" />
+            <div className="hidden h-10 w-px bg-slate-200 sm:block" />
+            <div className="flex items-center gap-2 text-sm text-slate-600">
+              <MapPinIcon size={17} className="text-blue-700" aria-hidden="true" />
+              <span>{import.meta.env.VITE_PLANT}</span>
             </div>
           </div>
-        </div>
-        <form
-          key={formKey}
-          onSubmit={handleSubmit}
-          className="bg-white flex flex-col items-center shadow-custom py-5 px-7.5 mx-auto mb-7.5 rounded shadow-md"
-        >
-          {/* employee_amount_radio */}
-          <div id="employee_amount_radio" className="my-8 mx-auto flex flex-col items-center">
-            <label>Quantidade de Colaboradores:</label>
-            <div className="flex justify-center gap-2.5">
-              {EMPLOYEE_OPTIONS.map((value) => (
-                <div key={value} className="flex items-center gap-1">
-                  <input
-                    type="radio"
-                    id={`radio${value}`}
-                    name="employeeAmount"
-                    value={value}
-                    checked={employeeCount === value}
-                    onChange={() => setEmployeeCount(value)}
-                    required={value === 1}
-                    className="cursor-pointer w-5"
-                    autoComplete="off"
-                  />
-                  <label htmlFor={`radio${value}`}>{value}</label>
-                </div>
-              ))}
+          <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-blue-800">
+            Programa de sugestões
+          </span>
+        </header>
+
+        <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+            <div className="max-w-2xl">
+              <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-blue-700">
+                Sua ideia pode fazer a diferença
+              </p>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                Que sugestão você gostaria de compartilhar?
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-slate-600 sm:text-base">
+                Vamos preencher juntos. Leva só alguns minutos e você poderá revisar tudo antes de
+                enviar.
+              </p>
             </div>
-          </div>
-          {/* employee_information */}
-          <div
-            id="employee_information"
-            className="flex flex-col md:flex-row items-center gap-5  mb-7.5 "
-          >
-            {Array.from({ length: employeeCount }, (_, i) => i + 1).map((num) => (
-              <div
-                key={num}
-                className="employee_block flex flex-col items-center w-full md:min-w-50"
+            {step === 0 && (
+              <nav
+                aria-label="Acessos rápidos"
+                className="grid w-full shrink-0 gap-3 md:grid-cols-2 md:w-auto lg:min-w-80"
               >
-                <h4>Colaborador {num}</h4>
-                <label>RE:</label>
-                <EmployeeCombobox
-                  name={`re-${num}`}
-                  listId={`employees-list-${num}`}
-                  employees={employees}
-                  required
-                  onSelect={(value) => handleEmployeeSelect(num, value)}
-                  dropdownOverlap={true}
-                />
-                <label>Nome:</label>
-                <input
-                  type="text"
-                  name={`name-${num}`}
-                  value={selectedEmployees[num]?.name || ''}
-                  onChange={(e) => handleEmployeeFieldChange(num, 'name', e.target.value)}
-                  className="w-4/5 p-2.5 my-1.5 rounded-[5px] border border-[#ccc]"
-                  autoComplete="off"
-                />
-                <label>Turno:</label>
-                <input
-                  type="text"
-                  name={`shift-${num}`}
-                  value={selectedEmployees[num]?.shift || ''}
-                  onChange={(e) => handleEmployeeFieldChange(num, 'shift', e.target.value)}
-                  className="w-4/5 p-2.5 my-1.5 rounded-[5px] border border-[#ccc]"
-                  autoComplete="off"
-                />
-              </div>
-            ))}
+                {!isLoggedin && (
+                  <Link
+                    to="/login"
+                    className="flex min-h-20 items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-left text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                  >
+                    <span className="rounded-lg bg-white/10 p-2.5 text-white">
+                      <LogInIcon size={19} aria-hidden="true" />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold">Acessar plataforma</span>
+                      <span className="mt-0.5 block text-xs text-white/75">Acesso da equipe</span>
+                    </span>
+                  </Link>
+                )}
+                <Link
+                  to="/suggestions/search"
+                  className="flex min-h-20 items-center gap-3 rounded-xl bg-blue-700 px-4 py-3 text-left text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                >
+                  <span className="rounded-lg bg-white/15 p-2.5 text-white">
+                    <SearchIcon size={19} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-semibold">Acompanhar sugestões</span>
+                    <span className="mt-0.5 block text-xs text-white/80">
+                      Buscar pelo seu RE ou nome
+                    </span>
+                  </span>
+                </Link>
+              </nav>
+            )}
           </div>
-          {/* suggestion_area */}
-          <div
-            id="suggestion_area"
-            className="flex flex-col gap-1.5 justify-center items-center w-65 sm:w-80"
-          >
-            <DropdownSelect
-              label="Local"
-              name="areaId"
-              value={selectedAreaId}
-              onChange={(value) => {
-                setSelectedAreaId(value)
-                if (value) {
-                  setAreaError(null)
-                }
-              }}
-              placeholder="Selecione uma área"
-              error={areaError}
-              options={areas.map((area) => ({
-                value: String(area.id),
-                label: area.name,
-              }))}
-              required
-              className="w-4/5"
-              buttonClassName="w-full p-2.5 my-1.5 rounded-[5px] border border-[#ccc] bg-white hover:cursor-pointer hover:bg-blue-100 transition-colors"
-              menuClassName="w-full"
-            />
+        </section>
+
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-100 px-5 py-5 sm:px-8">
+            <ol className="grid grid-cols-4 gap-2" aria-label="Etapas do formulário">
+              {STEPS.map((label, index) => {
+                const isCompleted = completedSteps.includes(index)
+                const isCurrent = index === step
+                const isNavigable = index < step || isCompleted
+
+                return (
+                  <li key={label}>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(index)}
+                      disabled={!isNavigable}
+                      aria-current={isCurrent ? 'step' : undefined}
+                      className={`flex w-full items-center gap-2 rounded-lg py-1 text-left transition disabled:cursor-default ${
+                        isCurrent
+                          ? 'font-semibold text-blue-800'
+                          : isNavigable
+                            ? 'text-blue-800 hover:text-blue-950'
+                            : 'text-slate-400'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold transition ${
+                          isCurrent
+                            ? 'border-blue-700 bg-blue-700 text-white shadow-sm'
+                            : isCompleted
+                              ? 'border-blue-300 text-blue-900'
+                              : 'border-slate-200 bg-slate-100 text-slate-500'
+                        }`}
+                        style={
+                          isCompleted && !isCurrent
+                            ? {
+                                backgroundImage:
+                                  'repeating-linear-gradient(135deg, #dbeafe 0, #dbeafe 3px, #eff6ff 3px, #eff6ff 6px)',
+                              }
+                            : undefined
+                        }
+                      >
+                        {index + 1}
+                      </span>
+                      <span className="hidden text-xs font-semibold sm:inline sm:text-sm">
+                        {label}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-blue-700 transition-all duration-300"
+                style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
+              />
+            </div>
           </div>
-          <label>Proposta:</label>
-          <textarea
-            id="description"
-            name="description"
-            required
-            className="resize-none no-underline w-4/5 p-2.5 my-1.5 rounded-[5px] border border-[#ccc]"
-          ></textarea>
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-4/5 p-2.5 my-5 rounded-[5px] text-lg border-none bg-blue-600 text-white cursor-pointer transition-all duration-500 hover:bg-blue-950 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isLoading ? 'Enviando...' : 'Enviar Proposta'}
-          </button>
-        </form>
+
+          <form onSubmit={handleSubmit}>
+            <div className="min-h-96 px-5 py-6 sm:px-8 sm:py-8">
+              {step === 0 && (
+                <div>
+                  <div className="mb-6 flex items-start gap-3">
+                    <span className="rounded-xl bg-blue-50 p-3 text-blue-700">
+                      <UsersIcon size={22} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h2 className="text-xl font-semibold text-slate-900 sm:text-2xl">
+                        Quem está sugerindo?
+                      </h2>
+                      <p className="mt-1 text-sm text-slate-600">
+                        Conte quem está construindo esta ideia. Você pode incluir até 3 pessoas.
+                      </p>
+                    </div>
+                  </div>
+
+                  <fieldset>
+                    <legend className="mb-3 text-sm font-medium text-slate-700">
+                      Quantas pessoas estão participando?
+                    </legend>
+                    <div className="mb-6 grid max-w-md grid-cols-3 gap-3">
+                      {[1, 2, 3].map((count) => (
+                        <button
+                          key={count}
+                          type="button"
+                          aria-pressed={contributors.length === count}
+                          onClick={() => setContributorCount(count)}
+                          className={`rounded-xl border px-4 py-3 text-sm font-semibold transition ${
+                            contributors.length === count
+                              ? 'border-blue-700 bg-blue-50 text-blue-800 ring-2 ring-blue-100'
+                              : 'border-slate-200 text-slate-600 hover:border-blue-300'
+                          }`}
+                        >
+                          {count} {count === 1 ? 'pessoa' : 'pessoas'}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+
+                  <div
+                    className={`grid gap-4 ${
+                      contributors.length === 3 ? 'md:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2'
+                    }`}
+                  >
+                    {contributors.map((contributor, index) => (
+                      <fieldset
+                        key={index}
+                        className={`rounded-xl border border-slate-200 bg-slate-50/70 p-4 ${
+                          contributors.length === 1 ? 'md:col-span-2' : ''
+                        }`}
+                      >
+                        <legend className="px-1 text-sm font-semibold text-slate-800">
+                          {contributors.length > 1 ? `Pessoa ${index + 1}` : 'Seus dados'}
+                        </legend>
+                        <div className="space-y-3">
+                          <div>
+                            <label
+                              htmlFor={`re-${index + 1}`}
+                              className="block text-sm font-medium text-slate-700"
+                            >
+                              RE
+                            </label>
+                            <EmployeeCombobox
+                              name={`re-${index + 1}`}
+                              listId={`employees-list-${index + 1}`}
+                              employees={employees}
+                              value={contributor.re}
+                              required
+                              onSelect={(value) => handleEmployeeSelect(index, value)}
+                            />
+                          </div>
+                          <label className="block text-sm font-medium text-slate-700">
+                            Nome
+                            <input
+                              type="text"
+                              value={contributor.name}
+                              onChange={(event) =>
+                                updateContributor(index, 'name', event.target.value)
+                              }
+                              autoComplete="name"
+                              required
+                              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            />
+                          </label>
+                          <label className="block text-sm font-medium text-slate-700">
+                            Turno
+                            <input
+                              type="text"
+                              value={contributor.shift}
+                              onChange={(event) =>
+                                updateContributor(index, 'shift', event.target.value)
+                              }
+                              placeholder="Ex.: manhã, tarde ou noite"
+                              required
+                              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            />
+                          </label>
+                        </div>
+                      </fieldset>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {step === 1 && (
+                <div className="mx-auto max-w-2xl">
+                  <div className="mb-7 flex items-start gap-3">
+                    <span className="rounded-xl bg-blue-50 p-3 text-blue-700">
+                      <MapPinIcon size={22} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h2 className="text-xl font-semibold text-slate-900 sm:text-2xl">
+                        Onde a sugestão se aplica?
+                      </h2>
+                      <p className="mt-1 text-sm text-slate-600">
+                        Escolha a área mais relacionada ao problema ou à oportunidade.
+                      </p>
+                    </div>
+                  </div>
+                  <DropdownSelect
+                    label="Área relacionada"
+                    name="areaId"
+                    id="areaId"
+                    value={selectedAreaId}
+                    onChange={(value) => {
+                      setSelectedAreaId(value)
+                      setStepError('')
+                    }}
+                    placeholder="Selecione uma área"
+                    options={areas.map((area) => ({
+                      value: String(area.id),
+                      label: area.name,
+                    }))}
+                    required
+                    className="max-w-xl"
+                    buttonClassName="mt-1.5 rounded-lg px-3 py-3 text-base"
+                  />
+                </div>
+              )}
+
+              {step === 2 && (
+                <div className="mx-auto max-w-3xl">
+                  <div className="mb-6 flex items-start gap-3">
+                    <span className="rounded-xl bg-blue-50 p-3 text-blue-700">
+                      <LightbulbIcon size={22} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h2 className="text-xl font-semibold text-slate-900 sm:text-2xl">
+                        Qual é a sua ideia?
+                      </h2>
+                      <p className="mt-1 text-sm text-slate-600">
+                        Descreva o que acontece hoje e como sua proposta pode ajudar.
+                      </p>
+                    </div>
+                  </div>
+
+                  <aside className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                    <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-amber-950">
+                      <LightbulbIcon size={17} aria-hidden="true" />
+                      Dicas para explicar sua proposta
+                    </div>
+                    <div className="grid gap-2 text-sm text-amber-900 sm:grid-cols-2 lg:grid-cols-3">
+                      <p>
+                        <strong>O quê?</strong> O que poderia melhorar?
+                      </p>
+                      <p>
+                        <strong>Por quê?</strong> Qual problema resolve?
+                      </p>
+                      <p>
+                        <strong>Onde?</strong> Em que local acontece?
+                      </p>
+                      <p>
+                        <strong>Quem?</strong> Quem é impactado?
+                      </p>
+                      <p>
+                        <strong>Quando?</strong> Em que momento ocorre?
+                      </p>
+                      <p>
+                        <strong>Como?</strong> Qual solução você sugere?
+                      </p>
+                    </div>
+                  </aside>
+
+                  <label htmlFor="description" className="block text-sm font-medium text-slate-700">
+                    Sua sugestão
+                    <textarea
+                      id="description"
+                      name="description"
+                      value={description}
+                      onChange={(event) => {
+                        setDescription(event.target.value)
+                        setStepError('')
+                      }}
+                      required
+                      rows={8}
+                      placeholder="Explique a situação e descreva sua ideia de melhoria..."
+                      className="mt-1.5 w-full resize-y rounded-xl border border-slate-300 px-4 py-3 text-base leading-6 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </label>
+                  <p className="mt-2 text-xs text-slate-500">
+                    Não precisa seguir um formato rígido — escreva de forma clara e objetiva.
+                  </p>
+                </div>
+              )}
+
+              {step === 3 && (
+                <div className="mx-auto max-w-3xl">
+                  <div className="mb-6 flex items-start gap-3">
+                    <span className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
+                      <ClipboardCheckIcon size={22} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h2 className="text-xl font-semibold text-slate-900 sm:text-2xl">
+                        Revise sua sugestão
+                      </h2>
+                      <p className="mt-1 text-sm text-slate-600">
+                        Confira as informações. Se precisar, volte para editar antes de enviar.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <section className="rounded-xl border border-slate-200 p-4 sm:p-5">
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <h3 className="font-semibold text-slate-900">Pessoas participantes</h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStep(0)
+                            setStepError('')
+                          }}
+                          className="text-sm font-semibold text-blue-700 hover:text-blue-900"
+                        >
+                          Editar
+                        </button>
+                      </div>
+                      <ul className="grid gap-3 sm:grid-cols-2">
+                        {contributors.map((contributor, index) => (
+                          <li
+                            key={index}
+                            className="flex items-start gap-3 rounded-lg bg-slate-50 p-3"
+                          >
+                            <UserRoundIcon
+                              size={18}
+                              className="mt-0.5 shrink-0 text-slate-500"
+                              aria-hidden="true"
+                            />
+                            <p className="text-sm leading-5 text-slate-700">
+                              <span className="font-medium text-slate-900">{contributor.name}</span>
+                              <br />
+                              RE {contributor.re} · Turno {contributor.shift}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+
+                    <section className="rounded-xl border border-slate-200 p-4 sm:p-5">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <h3 className="font-semibold text-slate-900">Área relacionada</h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStep(1)
+                            setStepError('')
+                          }}
+                          className="text-sm font-semibold text-blue-700 hover:text-blue-900"
+                        >
+                          Editar
+                        </button>
+                      </div>
+                      <p className="text-sm text-slate-700">{selectedArea?.name}</p>
+                    </section>
+
+                    <section className="rounded-xl border border-slate-200 p-4 sm:p-5">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <h3 className="font-semibold text-slate-900">Sua sugestão</h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStep(2)
+                            setStepError('')
+                          }}
+                          className="text-sm font-semibold text-blue-700 hover:text-blue-900"
+                        >
+                          Editar
+                        </button>
+                      </div>
+                      <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
+                        {description}
+                      </p>
+                    </section>
+                  </div>
+                  <p className="mt-5 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                    Tudo certo? Confirme para enviar sua proposta.
+                  </p>
+                </div>
+              )}
+
+              {stepError && (
+                <p
+                  role="alert"
+                  className="mt-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                  {stepError}
+                </p>
+              )}
+            </div>
+
+            <footer className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep((current) => Math.max(current - 1, 0))
+                  setStepError('')
+                }}
+                disabled={step === 0}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:invisible"
+              >
+                <ArrowLeftIcon size={17} aria-hidden="true" />
+                Voltar
+              </button>
+              <span className="text-center text-xs text-slate-500 sm:text-left">
+                Etapa {step + 1} de {STEPS.length}
+              </span>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {step === STEPS.length - 1 ? (
+                  <>
+                    <CheckIcon size={17} aria-hidden="true" />
+                    {isSubmitting ? 'Enviando...' : 'Confirmar e enviar'}
+                  </>
+                ) : (
+                  <>
+                    Continuar
+                    <ArrowRightIcon size={17} aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </footer>
+          </form>
+        </section>
       </div>
-    </div>
+    </main>
   )
 }
+
 export default SuggestionForm

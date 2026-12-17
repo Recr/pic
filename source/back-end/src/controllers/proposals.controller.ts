@@ -150,6 +150,32 @@ export const ProposalsController = {
     }
   },
 
+  async handleFindPublicSuggestions(req: Request, res: Response, next: NextFunction) {
+    try {
+      const reInput = typeof req.query.re === 'string' ? req.query.re.trim() : ''
+      const employeeName =
+        typeof req.query.employeeName === 'string' ? req.query.employeeName.trim() : ''
+      const re = reInput ? Number(reInput) : undefined
+
+      if (reInput && (re === undefined || !Number.isSafeInteger(re) || re <= 0)) {
+        return next(new AppError('Informe um RE válido.', StatusCodes.BAD_REQUEST))
+      }
+
+      if (!re && !employeeName) {
+        return next(new AppError('Informe um RE ou nome para pesquisar.', StatusCodes.BAD_REQUEST))
+      }
+
+      const proposalUseCase = makeProposalsUseCase()
+      const proposals = await proposalUseCase.executeFindPublicSuggestions({
+        ...(re !== undefined && { re }),
+        ...(employeeName && { employeeName }),
+      })
+      res.send(proposals)
+    } catch (error) {
+      next(error)
+    }
+  },
+
   async handleFindAllUserProposalsWithEmployees(req: Request, res: Response, next: NextFunction) {
     try {
       const proposalUseCase = makeProposalsUseCase()
